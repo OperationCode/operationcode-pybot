@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       no_cache:
-        description: "Build without layer cache (reinstalls the pinned release, no upgrades)"
+        description: "Build without layer cache (same pinned OS release, no package upgrade)"
         type: boolean
         default: true
 

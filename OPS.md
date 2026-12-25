@@ -23,7 +23,7 @@ How pybot is built, deployed, rolled back, and debugged.
 
 - A pull request builds the image. It pushes nothing.
 - The image is a trimmed Amazon Linux 2023: only the packages the app needs, with no package manager. Add a new system library to the `rootfs` stage in the [Dockerfile](docker/Dockerfile).
-- A merge to `master` pushes `pybot:sha-<commit>-<run id>-<attempt>`. It does not move `:prod`.
+- A merge to `master` pushes `pybot:sha-<commit>-<run id>-<attempt>`. The build job does not move `:prod`; the deploy job does.
 - To rebuild without a code change: Actions > CI > "Run workflow" on `master`. The run then deploys as after a merge. Runs on other branches push nothing.
 - Security setup (environments, IAM roles, trust policies): [`.github/SETUP.md`](.github/SETUP.md).
 
