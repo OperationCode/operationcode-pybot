@@ -40,9 +40,8 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    cooldown:
+      default-days: 3
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # Stay on the current minor's patch releases; bump the minor by hand
-      - dependency-name: "python"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
