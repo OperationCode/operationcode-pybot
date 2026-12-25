@@ -66,7 +66,7 @@ IMAGE="sha-COMMIT-RUNID-ATTEMPT"   # copy it from the job summary of a good depl
 )
 ```
 
-## 5. Run a management command (ECS Exec)
+## 5. Open a shell (ECS Exec)
 
 ECS Exec is enabled on `pybot_prod`. You need the `session-manager-plugin` (`brew install --cask session-manager-plugin`).
 
