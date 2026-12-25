@@ -22,7 +22,8 @@ How pybot is built, deployed, rolled back, and debugged.
 ## 2. How images are built
 
 - A pull request builds the image. It pushes nothing.
-- A merge to `master` pushes `pybot:sha-<commit>-<run id>-<attempt>`. It does not move `:prod`.
+- The image is a trimmed Amazon Linux 2023: only the packages the app needs, with no package manager. Add a new system library to the `rootfs` stage in the [Dockerfile](docker/Dockerfile).
+- A merge to `master` pushes `pybot:sha-<commit>-<run id>-<attempt>`. The build job does not move `:prod`; the deploy job does.
 - To rebuild without a code change: Actions > CI > "Run workflow" on `master`. The run then deploys as after a merge. Runs on other branches push nothing.
 - Security setup (environments, IAM roles, trust policies): [`.github/SETUP.md`](.github/SETUP.md).
 
@@ -40,6 +41,8 @@ A merge to `master` builds the image. Production waits for an approval. Each dep
 ## 4. Roll back
 
 Revert the pull request and merge: the revert goes to production after the approval. If that is too slow, use the break-glass commands. Do not re-run production jobs of an old run.
+
+An image from before the Amazon Linux 2023 change has no `curl`, so its health check fails after ECS uses `curl`.
 
 ### Break-glass: deploy by hand
 
@@ -86,9 +89,9 @@ The working directory is `/app`. Type `exit` to leave. An ECS Exec session runs 
 
 Policy (see [`.github/dependabot.yml`](.github/dependabot.yml)):
 
-- Dependabot runs each Monday. Python and GitHub Actions: one grouped minor/patch pull request each. Docker: no group and no cooldown, and the `python` base image takes patch updates only.
+- Dependabot runs each Monday. Python and GitHub Actions: one grouped minor/patch pull request each. Docker: the base image is a dated Amazon Linux 2023 tag and digest. OS and Python fixes arrive only as a new tag.
 - Dependabot ignores major versions. A security fix that needs a major shows only as a Dependabot alert. Apply it by hand.
-- The cooldown for Python and GitHub Actions is 3 days. It matches the 72-hour supply-chain rule of the org PR reviewer: do not take a release that is less than 72 hours old.
+- The cooldown for Python, GitHub Actions and Docker is 3 days. It matches the 72-hour supply-chain rule of the org PR reviewer: do not take a release that is less than 72 hours old. For Docker, Dependabot can skip this check, so check the tag age in the pull request.
 - Never apply a major version, unless a security fix requires it.
 
 To update by hand:
