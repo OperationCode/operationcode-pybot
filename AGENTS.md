@@ -17,10 +17,11 @@ poetry run pytest                               # test
 poetry run ruff check . && poetry run ruff format --check .   # lint, as CI does
 make ci                                         # lint + tests with coverage + bandit
 ```
-- PRs build only. Images push only from `master`, or with maintainer approval (`ecr-approval`).
+- PRs build only. Images push only from `master`.
+- A merge to `master` deploys to production after a maintainer approves the run.
 - One PR per change.
 - The org PR reviewer blocks dependencies that are less than 72 hours old.
 - Deploy, rollback, secrets, and logs: [OPS.md](OPS.md). CI and AWS security setup: [.github/SETUP.md](.github/SETUP.md).
-- Never deploy, run prod commands, or change AWS or GitHub settings without an explicit human OK.
+- Never approve a production deployment, deploy by hand, run prod commands, or change AWS or GitHub settings without an explicit human OK.
 - pybot and back-end share the same CI, AWS, deploy, and dependency setup. Keep changes in sync: when you improve something in one (CI, docs, runbook, deps policy, tooling), make the same change in `OperationCode/back-end`, or note why it does not apply.
 - Infrastructure (ECS services, task definitions, IAM roles, ECR, load balancers) lives in `OperationCode/operationcode_infra` (Terraform). Change it there through a PR. Never hand-edit AWS. Many changes here need a matching infra change.

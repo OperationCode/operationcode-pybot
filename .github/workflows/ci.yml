@@ -17,6 +17,9 @@ env:
   POETRY_VERSION: "2.5.1"
   POETRY_VIRTUALENVS_IN_PROJECT: true
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint
@@ -147,8 +150,6 @@ jobs:
     runs-on: ubuntu-24.04-arm
     if: github.event_name == 'pull_request'
     needs: [ci-success]
-    permissions:
-      contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -170,34 +171,24 @@ jobs:
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=max,scope=arm64
 
-  # Push to master and manual dispatch only. The environment's protection rules,
-  # not this file, are the gate: the AWS role must trust only these environments.
+  # Only on master. The branch rule of each environment is the gate, not this file.
   docker-build-push:
     name: Build and Push Docker Image
     runs-on: ubuntu-24.04-arm
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/master'
     needs: [ci-success]
-    # First attempt of a push to master: reviewed by a code owner before merge, so no wait.
-    # Dispatch and re-runs (any ref, any writer): a maintainer must approve.
-    environment: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/master' && github.run_attempt == '1') && 'ecr-main' || 'ecr-approval' }}
+    environment: ecr-main
     permissions:
       id-token: write  # Required for OIDC authentication
       contents: read   # Required to checkout code
+    env:
+      IMAGE_TAG: sha-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      image-tag: ${{ env.IMAGE_TAG }}  # For the job summary
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-
-      - name: Determine Docker tags
-        id: docker-tag
-        run: |
-          ECR=633607774026.dkr.ecr.us-east-2.amazonaws.com/pybot
-          if [ "$GITHUB_REF" == "refs/heads/master" ]; then
-            echo "images=${ECR}:prod,${ECR}:latest" >> "$GITHUB_OUTPUT"
-            echo "environment=Production" >> "$GITHUB_OUTPUT"
-          else
-            echo "images=${ECR}:staging" >> "$GITHUB_OUTPUT"
-            echo "environment=Staging" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -208,14 +199,14 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          role-session-name: GitHubActions-DockerBuild-${{ steps.docker-tag.outputs.environment }}
+          role-session-name: GitHubActions-DockerBuild
           aws-region: us-east-2
 
       - name: Login to Amazon ECR
-        id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -223,17 +214,71 @@ jobs:
           target: prod
           platforms: linux/arm64
           push: true
-          tags: ${{ steps.docker-tag.outputs.images }}
+          tags: 633607774026.dkr.ecr.us-east-2.amazonaws.com/pybot:${{ env.IMAGE_TAG }}
           provenance: false
           no-cache: ${{ inputs.no_cache == true }}
           pull: ${{ inputs.no_cache == true }}
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=max,scope=arm64
 
-      - name: Output image URI
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/master'
+    needs: [docker-build-push]
+    environment: production
+    # No concurrency group: a run that waits for approval could block a newer release
+    timeout-minutes: 20
+    permissions:
+      id-token: write  # Required for OIDC authentication
+    env:
+      ROLE_ARN: arn:aws:iam::633607774026:role/GitHubActions-Deploy-pybot-production
+      CLUSTER: operationcode-ecs-us-east-2
+      SERVICE: pybot_prod
+      REPOSITORY: pybot
+      DEPLOY_TAG: prod
+      DIGEST: ${{ needs.docker-build-push.outputs.digest }}
+      IMAGE_TAG: ${{ needs.docker-build-push.outputs.image-tag }}
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          role-session-name: GitHubActions-Deploy
+          aws-region: us-east-2
+
+      - name: Put the deploy tag on the digest
         run: |
-          echo "Successfully pushed ${{ steps.docker-tag.outputs.environment }} images:"
-          echo "${{ steps.docker-tag.outputs.images }}"
+          set -euo pipefail
+          CURRENT=$(aws ecr batch-get-image --repository-name "$REPOSITORY" --image-ids imageTag="$DEPLOY_TAG" \
+            --query 'images[0].imageId.imageDigest' --output text)
+          echo ":$DEPLOY_TAG is on $CURRENT, wanted $DIGEST"
+          # put-image fails if the tag is already on this digest
+          if [ "$CURRENT" != "$DIGEST" ]; then
+            MANIFEST=$(aws ecr batch-get-image --repository-name "$REPOSITORY" --image-ids imageDigest="$DIGEST" \
+              --query 'images[0].imageManifest' --output text)
+            aws ecr put-image --repository-name "$REPOSITORY" --image-tag "$DEPLOY_TAG" \
+              --image-digest "$DIGEST" --image-manifest "$MANIFEST" --query 'image.imageId'
+          fi
+
+      # After an automatic rollback ECS is stable on the old image, so follow our own deployment
+      - name: Deploy and wait until the deployment is complete
+        run: |
+          set -euo pipefail
+          ID=$(aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --force-new-deployment \
+            --query "service.deployments[?status=='PRIMARY'].id" --output text)
+          while sleep 15; do
+            STATE=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+              --query "services[0].deployments[?id=='$ID'].rolloutState" --output text)
+            echo "Deployment $ID: $STATE"
+            case "$STATE" in
+              COMPLETED) exit 0 ;;
+              FAILED | "") echo "::error::ECS did not deploy the new image"; exit 1 ;;
+            esac
+          done
+
+      - name: Write the job summary
+        run: echo "$GITHUB_JOB - image tag $IMAGE_TAG, digest $DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
   # Final status check for branch protection
   ci-success:
@@ -245,16 +290,8 @@ jobs:
     steps:
       - name: Check all jobs passed
         run: |
-          if [[ "${{ needs.lint.result }}" == "skipped" ]]; then
-            echo "Lint job was skipped"
-            exit 1
-          fi
           if [[ "${{ needs.lint.result }}" != "success" ]]; then
             echo "Lint job failed"
-            exit 1
-          fi
-          if [[ "${{ needs.test.result }}" == "skipped" ]]; then
-            echo "Test job was skipped"
             exit 1
           fi
           if [[ "${{ needs.test.result }}" != "success" ]]; then
