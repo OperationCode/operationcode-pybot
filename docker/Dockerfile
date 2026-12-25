@@ -36,15 +36,14 @@ RUN poetry install --only=main --no-interaction --no-cache --compile && \
 # package manager. --releasever keeps it on the same release as the base image.
 # ECS Exec needs `script` to log sessions. Copy it with its one library, because
 # the full util-linux package adds about 68 MB.
-# The ECS health check (set in operationcode_infra) uses wget now and curl next:
-# keep both until then.
+# The ECS health check (set in operationcode_infra) needs curl: keep it.
 FROM base AS rootfs
 RUN dnf install -y --setopt=install_weak_deps=False shadow-utils util-linux && \
     dnf install -y --installroot=/rootfs \
       --releasever="$(rpm -q --qf '%{VERSION}' system-release)" \
       --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
       system-release bash coreutils-single ca-certificates tzdata python3.14 \
-      curl-minimal wget && \
+      curl-minimal && \
     cp /usr/bin/script /rootfs/usr/bin/ && \
     cp -L /usr/lib64/libutempter.so.0 /rootfs/usr/lib64/ && \
     groupadd -R /rootfs -r appuser && \
