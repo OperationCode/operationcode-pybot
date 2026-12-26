@@ -29,7 +29,7 @@ How pybot is built, deployed, rolled back, and debugged.
 
 ## 3. Deploy
 
-A merge to `master` builds the image. Production waits for an approval. Each deployment causes a short outage: ECS stops the old task before it starts the new one. There is no staging, so production is the first run of an image.
+A merge to `master` builds the image. Production waits for an approval. ECS starts the new task before it stops the old one, so a deployment causes no outage. There is no staging, so production is the first run of an image.
 
 1. Open the newest run on `master` in Actions > CI. Reject older runs that wait for approval.
 2. Check that `Build and Push Docker Image` is green.
