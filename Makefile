@@ -62,13 +62,13 @@ ci: lint test-cov security
 
 # Docker
 docker-build:
-	docker build -f docker/Dockerfile -t pybot:latest .
+	docker build -t pybot:latest .
 
 docker-up:
-	docker-compose -f docker/docker-compose.yml up
+	docker-compose -f docker-compose.yml up
 
 docker-down:
-	docker-compose -f docker/docker-compose.yml down
+	docker-compose -f docker-compose.yml down
 
 # Cleanup
 clean:

@@ -3,8 +3,8 @@ services:
   pybot:
     image: pybot:latest
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     container_name: pybot01
     env_file:
     - pybot.env

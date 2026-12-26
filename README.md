@@ -136,7 +136,7 @@ pybot to integrate with your new Slack workspace. To do this, you'll first want
 to setup the proper configuration in pybot.
 
 pybot configuration is specified completely through environment variables. When
-running locally, you can configure the _./docker/pybot.env_ file with the
+running locally, you can configure the _./pybot.env_ file with the
 environment variable name/value pairings, which will get evaluated on
 application start. Otherwise, make sure to export or pass in the correct
 environment variables through your shell when launching pybot.

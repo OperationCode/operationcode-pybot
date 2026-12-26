@@ -21,15 +21,15 @@ How pybot is built, deployed, rolled back, and debugged.
 
 ## 2. How images are built
 
-- A pull request builds the image. It pushes nothing.
-- The image is a trimmed Amazon Linux 2023: only the packages the app needs, with no package manager. Add a new system library to the `rootfs` stage in the [Dockerfile](docker/Dockerfile).
+- A pull request builds and smoke tests the image. It pushes nothing.
+- The image is a trimmed Amazon Linux 2023: only the packages the app needs, with no package manager. Add a new system library to the `rootfs` stage in the [Dockerfile](Dockerfile).
 - A merge to `master` pushes `pybot:sha-<commit>-<run id>-<attempt>`. The build job does not move `:prod`; the deploy job does.
 - To rebuild without a code change: Actions > CI > "Run workflow" on `master`. The run then deploys as after a merge. Runs on other branches push nothing.
 - Security setup (environments, IAM roles, trust policies): [`.github/SETUP.md`](.github/SETUP.md).
 
 ## 3. Deploy
 
-A merge to `master` builds the image. Production waits for an approval. Each deployment causes a short outage: ECS stops the old task before it starts the new one. There is no staging, so production is the first run of an image.
+A merge to `master` builds the image. Production waits for an approval. ECS starts the new task before it stops the old one, so a deployment causes no outage. There is no staging, so production is the first run of an image.
 
 1. Open the newest run on `master` in Actions > CI. Reject older runs that wait for approval.
 2. Check that `Build and Push Docker Image` is green.

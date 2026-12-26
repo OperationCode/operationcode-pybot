@@ -1221,7 +1221,7 @@ Based on Poetry documentation and Docker best practices research:
 - Fixed test fixture `loop` parameter (deprecated in pytest-asyncio 1.0+)
 - Proper venv management with Poetry in Docker
 
-### 7.1 New docker/Dockerfile
+### 7.1 New Dockerfile
 
 ```dockerfile
 FROM python:3.12-slim AS base
@@ -1373,13 +1373,13 @@ curl http://localhost:5000/health
 ### 10.1 Build Docker Image
 
 ```bash
-docker build -t pybot:py312 -f docker/Dockerfile .
+docker build -t pybot:py312 -f Dockerfile .
 ```
 
 ### 10.2 Run Container
 
 ```bash
-docker run -it --env-file docker/pybot.env pybot:py312
+docker run -it --env-file pybot.env pybot:py312
 ```
 
 ### 10.3 Test Endpoints
@@ -1517,7 +1517,7 @@ tests/conftest.py
 tests/endpoints/api/test_slack_api_endpoint.py
 tests/endpoints/slack/test_slack_actions.py
 pyproject.toml
-docker/Dockerfile
+Dockerfile
 ```
 
 ---
