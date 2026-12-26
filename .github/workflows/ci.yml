@@ -163,8 +163,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/Dockerfile
-          target: prod
+          target: runtime
           platforms: linux/arm64
           push: false
           provenance: false
@@ -210,8 +209,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/Dockerfile
-          target: prod
+          target: runtime
           platforms: linux/arm64
           push: true
           tags: 633607774026.dkr.ecr.us-east-2.amazonaws.com/pybot:${{ env.IMAGE_TAG }}
